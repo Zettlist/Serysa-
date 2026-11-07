@@ -1003,8 +1003,19 @@ body.doc-abierto{overflow:hidden;}
 .gal-item:hover .gal-overlay{opacity:1;}
 .gal-label{color:#fff;font-size:.82rem;font-weight:700;font-family:'Montserrat',sans-serif;}
 
-.gal-item:nth-child(1){grid-column:span 2;grid-row:span 2;height:430px;}
-.gal-item:not(:first-child){height:205px;}
+.gallery-masonry .gal-item:nth-child(1){grid-column:span 2;grid-row:span 2;height:430px;}
+.gallery-masonry .gal-item:not(:first-child){height:205px;}
+
+/* ═══════════════════════════════════════════════ GALERÍA DE FOTOS
+   mosaico en columnas: cada foto conserva su proporcion */
+.galeria-sec{background:var(--gray-50);}
+.galeria-fotos{column-count:4;column-gap:14px;}
+.galeria-fotos .gal-item{break-inside:avoid;margin-bottom:14px;}
+.galeria-fotos .gal-item img{height:auto;display:block;}
+.galeria-sec:not(.gal-abierta) .gal-extra{display:none;}
+.gal-mas-wrap{display:flex;justify-content:center;margin-top:18px;}
+.gal-abierta .gal-mas-wrap{display:none;}
+@media(max-width:1000px){.galeria-fotos{column-count:3;}}
 
 /* ═══════════════════════════════════════════════ NOSOTROS */
 .nosotros{background:var(--gray-50);position:relative;overflow:hidden;}
@@ -1325,6 +1336,13 @@ body.doc-abierto{overflow:hidden;}
   font-weight:600;cursor:pointer;transition:all .15s;
 }
 .wa-modal-opts button:hover{background:#25D366;color:#fff;}
+/* salida a WhatsApp cuando el asistente no responde */
+.wa-respaldo{
+  background:#25D366;color:#fff;border-radius:20px;padding:8px 16px;
+  font-size:.84rem;font-weight:700;font-family:'Open Sans',sans-serif;text-decoration:none;
+}
+.wa-respaldo:hover{background:#1ebe5d;}
+.chat-confirm-btn{text-align:center;text-decoration:none;display:block;}
 .wa-modal-input{display:none;padding:8px 12px 12px;gap:6px;align-items:center;}
 .wa-modal-input input{
   flex:1;padding:9px 13px;border:1.5px solid #e0e4f0;border-radius:20px;
@@ -1373,8 +1391,10 @@ body.doc-abierto{overflow:hidden;}
   .header-phone .phone-txt{display:none;}
   .stats-grid{grid-template-columns:repeat(2,1fr);gap:18px;}
   .gallery-masonry{grid-template-columns:repeat(2,1fr);}
-  .gal-item:nth-child(1){grid-column:span 2;height:260px;}
-  .gal-item:not(:first-child){height:170px;}
+  .gallery-masonry .gal-item:nth-child(1){grid-column:span 2;height:260px;}
+  .gallery-masonry .gal-item:not(:first-child){height:170px;}
+  .galeria-fotos{column-count:2;column-gap:10px;}
+  .galeria-fotos .gal-item{margin-bottom:10px;}
   .contacto-left,.contacto-right{padding:40px 28px;}
   .form-row-2{grid-template-columns:1fr;}
   .mv-cards{grid-template-columns:1fr;}
@@ -1643,10 +1663,10 @@ body.doc-abierto{overflow:hidden;}
           <div class="lbl">años en MTY</div>
         </div>
         <div class="nos-img-main">
-          <img src="WhatsApp%20Image%202026-03-21%20at%2011.38.27%20AM.jpeg?v=3" alt="Técnico SERYSA en servicio" loading="lazy">
+          <img src="img/nosotros/principal.jpg?v=5" alt="Técnico SERYSA aplicando tratamiento bajo la barra de un bar en Arena Monterrey" loading="lazy">
         </div>
         <div class="nos-img-accent">
-          <img src="WhatsApp%20Image%20202qqw6-03-21%20at%2011.38.26%20AM.jpeg?v=3" alt="Servicio en grandes instalaciones" loading="lazy">
+          <img src="img/nosotros/recepcion.jpg?v=5" alt="Asesora de SERYSA atendiendo una llamada en recepción" loading="lazy">
         </div>
       </div>
       <div class="nos-content reveal-right">
@@ -1691,12 +1711,12 @@ body.doc-abierto{overflow:hidden;}
       <!-- Cambio 7a: Insectos Rastreros -->
       <div class="service-card reveal">
         <div class="service-img">
-          <img src="img/servicios/rastreros.jpg?v=3" alt="Técnico SERYSA aplicando control de insectos rastreros en cocina industrial" loading="lazy">
+          <img src="img/servicios/rastreros.jpg?v=5" alt="Técnico SERYSA aplicando control de insectos rastreros en cocina industrial" loading="lazy">
           <div class="service-img-overlay"></div>
         </div>
         <div class="service-body">
           <h3>Control de Insectos Rastreros</h3>
-          <p>Cucarachas, hormigas, alacranes y arañas, etc. Utilizando siempre productos de uso urbano en grietas, zoclos y áreas de mayor actividad. Tratamiento seguro en cocinas, almacenes y hogares.</p>
+          <p>Cucarachas, hormigas, alacranes, arañas, etc. Utilizando insecticidas autorizados por COFEPRIS principalmente en áreas de mayor actividad. Tratamiento seguro en todas las instalaciones.</p>
           <a href="#cotizacion-gratuita" class="service-link">Cotizar este servicio →</a>
         </div>
       </div>
@@ -1704,24 +1724,24 @@ body.doc-abierto{overflow:hidden;}
       <!-- Cambio 7b: Insectos Voladores -->
       <div class="service-card reveal" style="transition-delay:.06s">
         <div class="service-img">
-          <img src="img/servicios/voladores.jpg?v=3" alt="Nebulización para control de insectos voladores en nave industrial" loading="lazy">
+          <img src="img/servicios/voladores.jpg?v=5" alt="Nebulización para control de insectos voladores en nave industrial" loading="lazy">
           <div class="service-img-overlay"></div>
         </div>
         <div class="service-body">
           <h3>Control de Insectos Voladores</h3>
-          <p>Moscas, mosquitos, polillas y jejenes, etc., mediante atomización ULV para espacios amplios e interiores. Elimina poblaciones de forma eficaz con mínimo impacto en el ambiente.</p>
+          <p>Moscas, mosquitos, polillas, jejenes, etc. Mediante atomización ULV para espacios amplios e interiores. Elimina poblaciones de forma eficaz con mínimo impacto en el medio ambiente.</p>
           <a href="#cotizacion-gratuita" class="service-link">Cotizar este servicio →</a>
         </div>
       </div>
 
       <div class="service-card reveal" style="transition-delay:.08s">
         <div class="service-img">
-          <img src="img/servicios/roedores.jpg?v=3" alt="Instalación de estación de cebo para control de roedores" loading="lazy">
+          <img src="img/servicios/roedores.jpg?v=5" alt="Instalación de estación de cebo para control de roedores" loading="lazy">
           <div class="service-img-overlay"></div>
         </div>
         <div class="service-body">
           <h3>Control de Roedores</h3>
-          <p>Programas de control de roedores para todo tipo de industria, siempre bajo normativas aplicables.</p>
+          <p>Programas de control de roedores para todo tipo de instalaciones, mediante barreras físicas y monitoreo continuo, siempre bajo normativas aplicables.</p>
           <a href="#cotizacion-gratuita" class="service-link">Cotizar este servicio →</a>
         </div>
       </div>
@@ -1729,12 +1749,12 @@ body.doc-abierto{overflow:hidden;}
       <!-- Cambio 8a: Termitas -->
       <div class="service-card reveal" style="transition-delay:.18s">
         <div class="service-img">
-          <img src="img/servicios/termita.jpg?v=3" alt="Control de Termitas Monterrey" loading="lazy">
+          <img src="img/servicios/termita.jpg?v=5" alt="Técnicos SERYSA aplicando barrera química contra termita junto a una fachada" loading="lazy">
           <div class="service-img-overlay"></div>
         </div>
         <div class="service-body">
           <h3>Control de Termita</h3>
-          <p>Tratamiento preventivo y correctivo contra termitas subterráneas y de madera seca. Inspección de estructuras, aplicación de barrera química y seguimiento documentado.</p>
+          <p>Tratamientos preventivos y correctivos tanto en Pre-Construcción como Post-Construcción contra termita subterránea y de madera seca. Inspección de estructuras, aplicación de barrera química y seguimiento documentado.</p>
           <a href="#cotizacion-gratuita" class="service-link">Cotizar este servicio →</a>
         </div>
       </div>
@@ -1766,18 +1786,18 @@ body.doc-abierto{overflow:hidden;}
       <!-- Cambio 8b: Insectos Vectores — mosquito con probóscide -->
       <div class="service-card reveal" style="transition-delay:.22s">
         <div class="service-img">
-          <div class="service-img"><img src="img/servicios/termita.jpg?v=3" alt="Control de insectos vectores Monterrey" loading="lazy"></div>
+          <div class="service-img"><img src="img/servicios/vectores.jpg?v=5" alt="Nebulización contra mosquitos desde camioneta SERYSA en área verde" loading="lazy"></div>
         </div>
         <div class="service-body">
           <h3>Control de Insectos Vectores</h3>
-          <p>Control de mosquitos (Aedes, Culex, etc.), moscas domésticas y otros transmisores de enfermedades. Control mediante atomización con productos registrados ante COFEPRIS de baja toxicidad ambiental.</p>
+          <p>Control de mosquitos (Aedes, Culex, Anopheles, etc.), moscas domésticas y otros transmisores de enfermedades. Control mediante nebulización ULV con productos de uso urbano de baja toxicidad al medio ambiente.</p>
           <a href="#cotizacion-gratuita" class="service-link">Cotizar este servicio →</a>
         </div>
       </div>
 
       <div class="service-card reveal" style="transition-delay:.24s">
         <div class="service-img">
-          <div class="service-img"><img src="img/servicios/chinche.jpg?v=3" alt="Inspección de chinche de cama en habitación de hotel" loading="lazy"></div>
+          <div class="service-img"><img src="img/servicios/chinche.jpg?v=5" alt="Inspección de chinche de cama en habitación de hotel" loading="lazy"></div>
         </div>
         <div class="service-body">
           <h3>Control de Chinche de Cama</h3>
@@ -1788,7 +1808,7 @@ body.doc-abierto{overflow:hidden;}
 
       <div class="service-card reveal" style="transition-delay:.32s">
         <div class="service-img">
-          <img src="img/servicios/almacen.jpg?v=3" alt="Fumigación con gas bajo carpa sellada para plaga de almacén" loading="lazy">
+          <img src="img/servicios/almacen.jpg?v=5" alt="Fumigación con gas bajo carpa sellada para plaga de almacén" loading="lazy">
           <div class="service-img-overlay"></div>
         </div>
         <div class="service-body">
@@ -1800,7 +1820,7 @@ body.doc-abierto{overflow:hidden;}
 
       <div class="service-card reveal" style="transition-delay:.4s">
         <div class="service-img">
-          <img src="img/servicios/sanitizacion.jpg?v=3" alt="Sanitización con termonebulizadora en planta de alimentos" loading="lazy">
+          <img src="img/servicios/sanitizacion.jpg?v=5" alt="Sanitización con termonebulizadora en planta de alimentos" loading="lazy">
           <div class="service-img-overlay"></div>
         </div>
         <div class="service-body">
@@ -1825,7 +1845,7 @@ body.doc-abierto{overflow:hidden;}
       <!-- Cambio 1: Tarjeta fusionada Enjambres -->
       <div class="service-card reveal" style="transition-delay:.40s">
         <div class="service-img">
-          <img src="img/servicios/enjambres.jpg?v=4" alt="Retiro y reubicación enjambres colmenas Monterrey" loading="lazy">
+          <img src="img/servicios/enjambres.jpg?v=5" alt="Retiro y reubicación enjambres colmenas Monterrey" loading="lazy">
           <div class="service-img-overlay"></div>
         </div>
         <div class="service-body">
@@ -1838,7 +1858,7 @@ body.doc-abierto{overflow:hidden;}
       <!-- Cambio 2a: Aves -->
       <div class="service-card reveal" style="transition-delay:.48s">
         <div class="service-img">
-          <div class="service-img"><img src="img/servicios/aves.jpg?v=3" alt="Captura y reubicación pacífica de palomas" loading="lazy"></div>
+          <div class="service-img"><img src="img/servicios/aves.jpg?v=5" alt="Captura y reubicación pacífica de palomas" loading="lazy"></div>
         </div>
         <div class="service-body">
           <h3>Control y Reubicación Pacífica de Aves</h3>
@@ -1850,7 +1870,7 @@ body.doc-abierto{overflow:hidden;}
       <!-- Cambio 2b: Murciélagos y Mamíferos -->
       <div class="service-card reveal" style="transition-delay:.56s">
         <div class="service-img">
-          <div class="service-img"><img src="img/servicios/fauna.jpg?v=3" alt="Tlacuache capturado en trampa para reubicación de fauna silvestre" loading="lazy"></div>
+          <div class="service-img"><img src="img/servicios/fauna.jpg?v=5" alt="Tlacuache capturado en trampa para reubicación de fauna silvestre" loading="lazy"></div>
         </div>
         <div class="service-body">
           <h3>Control y Reubicación de Fauna silvestre</h3>
@@ -2126,7 +2146,7 @@ body.doc-abierto{overflow:hidden;}
 
   <!-- Panel 2 -->
   <div class="vbg-panel">
-    <video class="vbg-video" src="video_serysa_2.mp4"
+    <video class="vbg-video" src="video_serysa_mosquitos.mp4"
            autoplay muted loop playsinline preload="auto"></video>
     <div class="vbg-overlay"></div>
     <div class="vbg-content">
@@ -2546,24 +2566,117 @@ document.addEventListener('DOMContentLoaded', function() {
     <div class="gallery-masonry">
       <div class="gal-item reveal">
         <div class="gal-overlay"><div class="gal-label">Arena Monterrey — Control de plagas</div></div>
-        <img src="WhatsApp%20Image%202026-03-21%20at%2011.38.27%20AM.jpeg?v=3" alt="Técnico SERYSA en Arena Monterrey" loading="lazy">
+        <img src="WhatsApp%20Image%202026-03-21%20at%2011.38.27%20AM.jpeg?v=5" alt="Técnico SERYSA en Arena Monterrey" loading="lazy">
       </div>
       <div class="gal-item reveal" style="transition-delay:.06s">
         <div class="gal-overlay"><div class="gal-label">Control de plagas en stadium</div></div>
-        <img src="WhatsApp%20Image%20202qqw6-03-21%20at%2011.38.26%20AM.jpeg?v=3" alt="Control de plagas en estadio" loading="lazy">
+        <img src="WhatsApp%20Image%20202qqw6-03-21%20at%2011.38.26%20AM.jpeg?v=5" alt="Control de plagas en estadio" loading="lazy">
       </div>
       <div class="gal-item reveal" style="transition-delay:.12s">
         <div class="gal-overlay"><div class="gal-label">Sector restaurantero y bares</div></div>
-        <img src="WhatsApp%20Image%202026wwwqw-03-21%20at%2011.38.26%20AM.jpeg?v=3" alt="Control de plagas en bar" loading="lazy">
+        <img src="WhatsApp%20Image%202026wwwqw-03-21%20at%2011.38.26%20AM.jpeg?v=5" alt="Control de plagas en bar" loading="lazy">
       </div>
       <div class="gal-item reveal" style="transition-delay:.18s">
         <div class="gal-overlay"><div class="gal-label">Cocina industrial — Sector alimentos</div></div>
-        <img src="w.jpeg?v=3" alt="Control de plagas cocina industrial" loading="lazy">
+        <img src="w.jpeg?v=5" alt="Control de plagas cocina industrial" loading="lazy">
       </div>
       <div class="gal-item reveal" style="transition-delay:.24s">
         <div class="gal-overlay"><div class="gal-label">Control profesional de plagas</div></div>
-        <img src="WhatsApp%20Image%202026-03-21%20at%2011ddwdw.38.25%20AM.jpeg?v=3" alt="Control profesional de plagas" loading="lazy">
+        <img src="WhatsApp%20Image%202026-03-21%20at%2011ddwdw.38.25%20AM.jpeg?v=5" alt="Control profesional de plagas" loading="lazy">
       </div>
+    </div>
+  </div>
+</section>
+
+<!-- ═══════════════════════════════════ GALERÍA DE FOTOS -->
+<section class="galeria-sec section-pad" id="galeria">
+  <div class="container">
+    <div class="section-header">
+      <div class="badge">Galería</div>
+      <h2 class="section-title">Nuestro equipo <span class="grad-text">en acción</span></h2>
+      <p class="section-sub">Servicios en plantas, cocinas, almacenes, oficinas y estadios, y el equipo que los coordina.</p>
+    </div>
+    <div class="galeria-fotos" id="galeriaFotos">
+      <div class="gal-item">
+        <div class="gal-overlay"><div class="gal-label">Termonebulización en taller automotriz</div></div>
+        <img src="img/galeria/galeria-01.jpg?v=5" alt="Técnico SERYSA termonebulizando un taller automotriz" loading="lazy">
+      </div>
+      <div class="gal-item">
+        <div class="gal-overlay"><div class="gal-label">Revisión de lámpara de luz UV</div></div>
+        <img src="img/galeria/galeria-02.jpg?v=5" alt="Técnico revisando una lámpara de luz UV para insectos voladores" loading="lazy">
+      </div>
+      <div class="gal-item">
+        <div class="gal-overlay"><div class="gal-label">Aplicación en cocina industrial</div></div>
+        <img src="img/galeria/galeria-03.jpg?v=5" alt="Técnico aplicando tratamiento en una cocina industrial" loading="lazy">
+      </div>
+      <div class="gal-item">
+        <div class="gal-overlay"><div class="gal-label">Aplicación en oficinas</div></div>
+        <img src="img/galeria/galeria-04.jpg?v=5" alt="Técnico con casco aplicando tratamiento en oficinas" loading="lazy">
+      </div>
+      <div class="gal-item">
+        <div class="gal-overlay"><div class="gal-label">Tratamiento bajo equipos de cocina</div></div>
+        <img src="img/galeria/galeria-05.jpg?v=5" alt="Técnico aplicando tratamiento bajo equipos de cocina" loading="lazy">
+      </div>
+      <div class="gal-item">
+        <div class="gal-overlay"><div class="gal-label">Control en centro de reciclaje</div></div>
+        <img src="img/galeria/galeria-06.jpg?v=5" alt="Técnico aplicando control de plagas en un centro de reciclaje" loading="lazy">
+      </div>
+      <div class="gal-item">
+        <div class="gal-overlay"><div class="gal-label">Sanitización en planta de alimentos</div></div>
+        <img src="img/galeria/galeria-07.jpg?v=5" alt="Técnico con traje de protección sanitizando una planta de alimentos" loading="lazy">
+      </div>
+      <div class="gal-item">
+        <div class="gal-overlay"><div class="gal-label">Aplicación en almacén</div></div>
+        <img src="img/galeria/galeria-08.jpg?v=5" alt="Técnico aplicando tratamiento entre racks de un almacén" loading="lazy">
+      </div>
+      <div class="gal-item">
+        <div class="gal-overlay"><div class="gal-label">Servicio con equipo de protección</div></div>
+        <img src="img/galeria/galeria-09.jpg?v=5" alt="Técnico con careta de protección durante un servicio" loading="lazy">
+      </div>
+      <div class="gal-item">
+        <div class="gal-overlay"><div class="gal-label">Servicio en Arena Monterrey</div></div>
+        <img src="img/galeria/galeria-10.jpg?v=5" alt="Técnico SERYSA en las gradas de Arena Monterrey" loading="lazy">
+      </div>
+      <div class="gal-item">
+        <div class="gal-overlay"><div class="gal-label">Exclusión de aves con púas</div></div>
+        <img src="img/galeria/galeria-11.jpg?v=5" alt="Paloma volando sobre púas antiposado instaladas en una cornisa" loading="lazy">
+      </div>
+      <div class="gal-item">
+        <div class="gal-overlay"><div class="gal-label">Aplicación en área comercial</div></div>
+        <img src="img/galeria/galeria-12.jpg?v=5" alt="Técnico aplicando tratamiento en un área comercial" loading="lazy">
+      </div>
+      <div class="gal-item gal-extra">
+        <div class="gal-overlay"><div class="gal-label">Nebulización en exteriores</div></div>
+        <img src="img/galeria/galeria-13.jpg?v=5" alt="Camioneta SERYSA nebulizando áreas verdes" loading="lazy">
+      </div>
+      <div class="gal-item gal-extra">
+        <div class="gal-overlay"><div class="gal-label">Servicio en gradas de estadio</div></div>
+        <img src="img/galeria/galeria-14.jpg?v=5" alt="Técnico recorriendo las gradas de un estadio" loading="lazy">
+      </div>
+      <div class="gal-item gal-extra">
+        <div class="gal-overlay"><div class="gal-label">Atención a clientes</div></div>
+        <img src="img/galeria/galeria-15.jpg?v=5" alt="Asesora de SERYSA atendiendo en oficina" loading="lazy">
+      </div>
+      <div class="gal-item gal-extra">
+        <div class="gal-overlay"><div class="gal-label">Programación de servicios</div></div>
+        <img src="img/galeria/galeria-16.jpg?v=5" alt="Asesora de SERYSA programando servicios por teléfono" loading="lazy">
+      </div>
+      <div class="gal-item gal-extra">
+        <div class="gal-overlay"><div class="gal-label">Seguimiento de servicios</div></div>
+        <img src="img/galeria/galeria-17.jpg?v=5" alt="Equipo administrativo de SERYSA dando seguimiento a servicios" loading="lazy">
+      </div>
+      <div class="gal-item gal-extra">
+        <div class="gal-overlay"><div class="gal-label">Equipo administrativo</div></div>
+        <img src="img/galeria/galeria-18.jpg?v=5" alt="Integrante del equipo administrativo de SERYSA en su escritorio" loading="lazy">
+      </div>
+      <div class="gal-item gal-extra">
+        <div class="gal-overlay"><div class="gal-label">Atención personalizada</div></div>
+        <img src="img/galeria/galeria-19.jpg?v=5" alt="Asesora de SERYSA en atención a clientes" loading="lazy">
+      </div>
+    </div>
+    <div class="gal-mas-wrap">
+      <button type="button" class="btn btn-primary gal-mas" aria-controls="galeriaFotos" aria-expanded="false"
+        onclick="this.closest('.galeria-sec').classList.add('gal-abierta');this.setAttribute('aria-expanded','true');">Ver más fotos (7)</button>
     </div>
   </div>
 </section>
@@ -3369,6 +3482,25 @@ document.addEventListener('DOMContentLoaded', function() {
 ══════════════════════════════════════════════ */
 const CHAT_URL  = 'https://chat-rk7fz524tq-uc.a.run.app';
 const SAVE_URL  = 'https://savelead-rk7fz524tq-uc.a.run.app';
+const WA_NUM    = '528135953888';
+
+// Enlace a WhatsApp con lo que el cliente ya contesto en el chat, para
+// cuando el asistente no puede responder: asi no tiene que repetirlo.
+function waRespaldo(historial) {
+  const dicho = historial.filter(m => m.role === 'user').map(m => m.content).join('\n');
+  const texto = 'Hola SERYSA, vengo del sitio web.' + (dicho ? '\n' + dicho : '');
+  return 'https://wa.me/' + WA_NUM + '?text=' + encodeURIComponent(texto);
+}
+
+function botonRespaldo(contenedor, clase, historial) {
+  const a = document.createElement('a');
+  a.href = waRespaldo(historial);
+  a.target = '_blank';
+  a.rel = 'noopener';
+  a.className = clase;
+  a.textContent = 'Continuar por WhatsApp →';
+  contenedor.appendChild(a);
+}
 
 let chatStarted   = false;
 let chatHistory   = [];
@@ -3436,7 +3568,13 @@ async function sendToAI(userText) {
 
   } catch (err) {
     hideTyping();
-    addBotBubble('Tuve un problema de conexión 😕 Intenta de nuevo o escríbenos directo al WhatsApp.');
+    addBotBubble('En este momento no puedo responderte aquí. Sigue por WhatsApp y un asesor te atiende con lo que ya nos contaste.');
+    const opciones = document.getElementById('chatOptions');
+    opciones.innerHTML = '';
+    botonRespaldo(opciones, 'chat-opt-btn chat-confirm-btn', chatHistory);
+    // el mensaje que no se pudo enviar sale del historial: si el cliente
+    // vuelve a escribir no se manda dos veces
+    chatHistory.pop();
     showTextInput();
   }
 }
@@ -3617,7 +3755,9 @@ async function sendToWaAI(userText) {
     }
   } catch(err) {
     hideWaTyping();
-    addWaBubble('bot', 'Tuve un problema 😕 Escríbenos directo: wa.me/528135953888');
+    addWaBubble('bot', 'En este momento no puedo responderte aquí. Toca el botón y sigue la conversación en WhatsApp con un asesor.');
+    botonRespaldo(document.getElementById('waOpts'), 'wa-respaldo', waHistory);
+    waHistory.pop();
     showWaInput();
   }
 }
