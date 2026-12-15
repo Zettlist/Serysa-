@@ -303,11 +303,18 @@ exports.saveLead = onRequest(async (req, res) => {
   if (req.method === "OPTIONS") { res.status(204).send(""); return; }
   if (req.method !== "POST") { res.status(405).send(""); return; }
 
-  const { sessionId, collected, leadData, abrioWhatsapp } = req.body;
-  if (!sessionId) { res.status(400).json({ error: "sessionId required" }); return; }
+  const { sessionId, collected, leadData, abrioWhatsapp, avisar, conversacion } = req.body || {};
+  if (!sessionId || typeof sessionId !== "string" || sessionId.length > 80) {
+    res.status(400).json({ error: "sessionId required" }); return;
+  }
+  // Lo que el cliente escribio en el asistente (solo sus mensajes, recortados)
+  const dicho = Array.isArray(conversacion)
+    ? conversacion.slice(-8).map(t => String(t).slice(0, 400)).filter(t => t.trim())
+    : null;
 
   try {
-    await db.collection("leads").doc(sessionId).set({
+    const ref = db.collection("leads").doc(sessionId);
+    await ref.set({
       ...collected,
       estado_lead: leadData?.estado_lead || "INCOMPLETO",
       urgencia: leadData?.urgencia || "media",
@@ -315,60 +322,40 @@ exports.saveLead = onRequest(async (req, res) => {
       razon_perdida: leadData?.razon_perdida || null,
       resumen: leadData?.resumen || null,
       abrio_whatsapp: abrioWhatsapp || false,
+      ...(dicho ? { conversacion: dicho } : {}),
       fecha: admin.firestore.FieldValue.serverTimestamp(),
       updatedAt: admin.firestore.FieldValue.serverTimestamp(),
     }, { merge: true });
 
-    // Enviar reporte por WhatsApp si lead cerrado
-    if (leadData?.estado_lead === "CERRADO" && leadData?.resumen) {
-      try {
-        const twilioClient = twilio(process.env.TWILIO_SID, process.env.TWILIO_TOKEN);
-        const nombre = collected?.nombre || "Sin nombre";
-        const whatsapp = collected?.whatsapp || collected?.telefono || "Sin teléfono";
-        const urgencia = leadData?.urgencia || "media";
-        const prob = leadData?.prob_cierre || 0;
+    // Aviso por WhatsApp a SERYSA, en un chat aparte del cliente:
+    // - cuando el asistente termina la cotizacion (CERRADO), o
+    // - cuando el cliente se salta el asistente y abre WhatsApp directo.
+    const c = collected || {};
+    const telefono = String(c.whatsapp || c.telefono || "").replace(/\D/g, "");
+    const cerrado = leadData?.estado_lead === "CERRADO" && !!leadData?.resumen;
+    const directo = avisar === true && (telefono.length >= 10 || (dicho && dicho.length > 0));
 
-        const c = collected || {};
-        const plagas = Array.isArray(c.problema_activo) ? c.problema_activo.join(', ') : (c.problema_activo || '');
-        const historial = Array.isArray(c.plagas_historial) ? c.plagas_historial.join(', ') : (c.plagas_historial || '');
-
-        const lines = [
-          `🦟 *NUEVO LEAD SERYSA*`,
-          ``,
-          `━━━━━━ CONTACTO ━━━━━━`,
-          `👤 *Nombre:* ${nombre}`,
-          `📱 *WhatsApp:* ${whatsapp}`,
-          ``,
-          `━━━━━━ INSTALACIÓN ━━━━━━`,
-          c.tipo_cliente   ? `🏢 *Tipo:* ${c.tipo_cliente}` : null,
-          c.giro           ? `🏭 *Giro:* ${c.giro}` : null,
-          c.certificacion  ? `📜 *Certificación:* ${c.certificacion}` : null,
-          c.producto_proceso ? `📦 *Producto/Proceso:* ${c.producto_proceso}` : null,
-          c.ubicacion      ? `📍 *Ubicación:* ${c.ubicacion}` : null,
-          ``,
-          `━━━━━━ PLAGAS ━━━━━━`,
-          plagas   ? `🐀 *Problema activo:* ${plagas}` : null,
-          historial ? `📋 *Historial:* ${historial}` : null,
-          c.servicio_especial ? `⚗️ *Servicio especial:* ${c.servicio_especial}` : null,
-          ``,
-          `━━━━━━ CIERRE ━━━━━━`,
-          `🔥 *Urgencia:* ${urgencia.toUpperCase()}`,
-          `📊 *Prob. cierre:* ${prob}%`,
-          c.disponibilidad ? `📅 *Disponibilidad:* ${c.disponibilidad}` : null,
-          c.tipo_solicitud ? `📝 *Solicitud:* ${c.tipo_solicitud}` : null,
-        ].filter(l => l !== null).join('\n');
-
-        const msg = lines;
-
-        await twilioClient.messages.create({
-          from: process.env.TWILIO_FROM,
-          to: process.env.TWILIO_TO,
-          body: msg.substring(0, 1600), // Twilio max
-        });
-        console.log("WhatsApp report sent OK");
-      } catch (twilioErr) {
-        console.error("Twilio error:", twilioErr.message);
-        // No fallar el guardado si WhatsApp falla
+    if (cerrado || directo) {
+      // Un aviso por conversacion, aunque el sitio lo pida dos veces. Si el
+      // cliente abrio WhatsApp a medias y luego termino el asistente, si se
+      // manda el resumen completo.
+      const tipo = cerrado ? "cerrado" : "directo";
+      const yaAvisado = await db.runTransaction(async (t) => {
+        const doc = await t.get(ref);
+        const antes = doc.exists ? doc.data().avisado_whatsapp : null;
+        if (antes === "cerrado" || antes === tipo) return true;
+        t.set(ref, { avisado_whatsapp: tipo }, { merge: true });
+        return false;
+      });
+      if (!yaAvisado) {
+        try {
+          await enviarAviso({ c, leadData, telefono, dicho, cerrado });
+          console.log("Aviso de WhatsApp enviado");
+        } catch (twilioErr) {
+          console.error("Twilio error:", twilioErr.code || "", twilioErr.message);
+          await ref.set({ avisado_whatsapp: null, error_aviso: String(twilioErr.message).slice(0, 300) }, { merge: true });
+          // No fallar el guardado si WhatsApp falla
+        }
       }
     }
 
@@ -378,6 +365,115 @@ exports.saveLead = onRequest(async (req, res) => {
     res.status(500).json({ error: "Error guardando lead" });
   }
 });
+
+// Arma y manda el aviso. Si hay datos de Meta (META_TOKEN) sale por el
+// numero de WhatsApp que da Meta; si no, por Twilio.
+// Con plantilla aprobada el aviso llega aunque SERYSA no haya escrito en
+// 24 h; el texto libre solo llega dentro de esas 24 h.
+async function enviarAviso({ c, leadData, telefono, dicho, cerrado }) {
+  const nombre = c.nombre || "Sin nombre";
+  const tel10 = telefono.length === 10 ? telefono : telefono.slice(-10);
+  const whatsapp = telefono ? telefono : "No lo dio";
+  const enlace = tel10.length === 10 ? `https://wa.me/52${tel10}` : "";
+  const lista = v => Array.isArray(v) ? v.join(", ") : (v || "");
+  const plagas = lista(c.problema_activo);
+  const historial = lista(c.plagas_historial);
+
+  const datos = [
+    c.tipo_cliente     ? ["🏢", "Tipo", c.tipo_cliente] : null,
+    c.giro             ? ["🏭", "Giro", c.giro] : null,
+    c.certificacion    ? ["📜", "Certificación", c.certificacion] : null,
+    c.producto_proceso ? ["📦", "Producto/Proceso", c.producto_proceso] : null,
+    c.ubicacion        ? ["📍", "Ubicación", c.ubicacion] : null,
+    plagas             ? ["🐀", "Problema activo", plagas] : null,
+    historial          ? ["📋", "Historial", historial] : null,
+    c.servicio_especial ? ["⚗️", "Servicio especial", c.servicio_especial] : null,
+    cerrado            ? ["🔥", "Urgencia", String(leadData?.urgencia || "media").toUpperCase()] : null,
+    cerrado            ? ["📊", "Prob. cierre", `${leadData?.prob_cierre || 0}%`] : null,
+    c.disponibilidad   ? ["📅", "Disponibilidad", c.disponibilidad] : null,
+    c.tipo_solicitud   ? ["📝", "Solicitud", c.tipo_solicitud] : null,
+  ].filter(Boolean);
+
+
+  // Variables de la plantilla (WhatsApp no acepta saltos de linea en ellas)
+  const plano = t => String(t).replace(/\s+/g, " ").trim();
+  let detalle = datos.map(([, k, v]) => `${k}: ${v}`).join(" · ");
+  if (!cerrado && dicho && dicho.length) detalle = (detalle ? detalle + " · " : "") + "Escribió: " + dicho.join(" / ");
+  if (!detalle) detalle = "Sin más datos";
+  detalle = plano((cerrado ? "" : "(No terminó el asistente) ") + detalle).slice(0, 900);
+  const variables = [
+    plano(nombre).slice(0, 100),
+    plano(whatsapp).slice(0, 30),
+    detalle,
+    enlace || "El cliente no dejó teléfono",
+  ];
+
+  const lines = [
+    cerrado ? "🦟 *NUEVO LEAD SERYSA*" : "💬 *CLIENTE ABRIÓ WHATSAPP DESDE EL SITIO*",
+    cerrado ? null : "_No terminó el asistente; esto es lo que alcanzó a contar._",
+    "",
+    `👤 *Nombre:* ${nombre}`,
+    `📱 *WhatsApp:* ${whatsapp}`,
+    enlace ? `💬 *Abrir su chat:* ${enlace}` : null,
+    datos.length ? "" : null,
+    ...datos.map(([e, k, v]) => `${e} *${k}:* ${v}`),
+    !cerrado && dicho && dicho.length ? "" : null,
+    !cerrado && dicho && dicho.length ? "🗒️ *Lo que escribió:*" : null,
+    ...(!cerrado && dicho ? dicho.map(t => `• ${t}`) : []),
+  ].filter(l => l !== null).join("\n");
+
+  const texto = lines.substring(0, 1600);
+
+  if (process.env.META_TOKEN) { await avisoPorMeta(variables, texto); return; }
+
+  const twilioClient = twilio(process.env.TWILIO_SID, process.env.TWILIO_TOKEN);
+  if (process.env.TWILIO_CONTENT_SID) {
+    await twilioClient.messages.create({
+      from: process.env.TWILIO_FROM,
+      to: process.env.TWILIO_TO,
+      contentSid: process.env.TWILIO_CONTENT_SID,
+      contentVariables: JSON.stringify(Object.fromEntries(variables.map((v, i) => [i + 1, v]))),
+    });
+    return;
+  }
+  await twilioClient.messages.create({
+    from: process.env.TWILIO_FROM,
+    to: process.env.TWILIO_TO,
+    body: texto,
+  });
+}
+
+// WhatsApp Cloud API de Meta. Primero la plantilla (llega siempre); si
+// falla, el texto completo (llega si SERYSA escribio al numero de avisos
+// en las ultimas 24 h).
+async function avisoPorMeta(variables, texto) {
+  const url = `https://graph.facebook.com/v21.0/${process.env.META_PHONE_ID}/messages`;
+  const manda = async (cuerpo) => {
+    const r = await fetch(url, {
+      method: "POST",
+      headers: { Authorization: `Bearer ${process.env.META_TOKEN}`, "Content-Type": "application/json" },
+      body: JSON.stringify({ messaging_product: "whatsapp", to: process.env.META_TO, ...cuerpo }),
+    });
+    const j = await r.json().catch(() => ({}));
+    if (!r.ok) throw new Error(`Meta ${r.status}: ${j?.error?.message || "sin detalle"}`);
+    return j;
+  };
+  if (process.env.META_TEMPLATE) {
+    try {
+      return await manda({
+        type: "template",
+        template: {
+          name: process.env.META_TEMPLATE,
+          language: { code: process.env.META_TEMPLATE_LANG || "es_MX" },
+          components: [{ type: "body", parameters: variables.map(text => ({ type: "text", text })) }],
+        },
+      });
+    } catch (e) {
+      console.error("Plantilla de Meta fallo, intento texto libre:", e.message);
+    }
+  }
+  return manda({ type: "text", text: { body: texto, preview_url: false } });
+}
 
 // ═══════════════════════════════════════════════════════════
 // ENDPOINT: /monthlyReport — reporte mensual de leads

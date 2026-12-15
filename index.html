@@ -1343,6 +1343,14 @@ body.doc-abierto{overflow:hidden;}
 }
 .wa-respaldo:hover{background:#1ebe5d;}
 .chat-confirm-btn{text-align:center;text-decoration:none;display:block;}
+/* atajo para ir directo a WhatsApp sin contestar el asistente */
+.wa-directo{
+  display:block;text-align:center;background:#f0fdf4;color:#047857;
+  font-size:.78rem;font-weight:600;font-family:'Open Sans',sans-serif;
+  padding:8px 12px;text-decoration:none;border-bottom:1px solid #d1fae5;
+}
+.wa-directo:hover,.wa-directo:focus-visible{background:#dcfce7;text-decoration:underline;}
+.wa-abrir{display:block;width:100%;text-align:center;padding:11px 16px;font-size:.9rem;}
 .wa-modal-input{display:none;padding:8px 12px 12px;gap:6px;align-items:center;}
 .wa-modal-input input{
   flex:1;padding:9px 13px;border:1.5px solid #e0e4f0;border-radius:20px;
@@ -3038,6 +3046,7 @@ document.addEventListener('DOMContentLoaded', function() {
     </div>
     <button class="wa-modal-close" onclick="closeWaModal()" aria-label="Cerrar">✕</button>
   </div>
+  <a class="wa-directo" id="waDirecto" href="https://wa.me/528135953888?text=Hola%20SERYSA.%20Vengo%20del%20sitio%20web." target="_blank" rel="noopener" onclick="irDirectoWa(this)">¿Prefieres escribirnos tú? Abrir WhatsApp →</a>
   <div class="wa-modal-body" id="waBody"></div>
   <div class="wa-modal-opts" id="waOpts"></div>
   <div class="wa-modal-input" id="waInputArea">
@@ -3637,7 +3646,7 @@ async function saveLead(estado, leadData) {
 // Guardar incompleto si el usuario abandona
 window.addEventListener('beforeunload', () => {
   if (chatStarted && chatHistory.length > 1) saveLead('INCOMPLETO', null);
-  if (waStarted && waHistory.length > 1) saveWaLead('INCOMPLETO', null);
+  if (waStarted && !waAvisado && waHistory.length > 1) saveWaLead('INCOMPLETO', null);
 });
 
 /* ══════════════════════════════════════════════
@@ -3648,6 +3657,29 @@ let waHistory   = [];
 let waCollected = {};
 let waSessionId = null;
 let waTypingEl  = null;
+let waAvisado   = false;   // el aviso a SERYSA sale una sola vez por conversacion
+
+// Lo que el cliente manda al abrir WhatsApp: corto. El detalle le llega a
+// SERYSA aparte, en el aviso del asistente.
+function textoParaCliente() {
+  const c = waCollected || {};
+  const nombre = String(c.nombre || '').trim();
+  const interes = [].concat(c.problema_activo || [], c.servicio_especial || []).filter(Boolean).join(', ');
+  return 'Hola SERYSA' + (nombre ? ', soy ' + nombre : '') + '. Vengo del sitio web' +
+    (interes ? ' y me interesa: ' + interes + '.' : '.');
+}
+function enlaceWaCliente() {
+  return 'https://wa.me/' + WA_NUM + '?text=' + encodeURIComponent(textoParaCliente());
+}
+// El cliente se salta el asistente: se abre WhatsApp en el mismo toque
+// (asi el celular no lo bloquea) y SERYSA recibe lo que alcanzo a contar.
+function irDirectoWa(a) {
+  a.href = enlaceWaCliente();
+  if (!waAvisado && waHistory.some(m => m.role === 'user')) {
+    waAvisado = true;
+    saveWaLead('INCOMPLETO', null, true);
+  }
+}
 
 function toggleWaModal() {
   const modal = document.getElementById('waModal');
@@ -3700,12 +3732,20 @@ async function sendToWaAI(userText) {
 
     if (data.isComplete && data.leadData) {
       // Lead completo → guardar y abrir WhatsApp real
-      saveWaLead('CERRADO', data.leadData);
-      const phone = (waCollected.whatsapp || waCollected.telefono || '').replace(/\D/g, '');
-      const num = phone.length === 10 ? '52' + phone : phone;
+      waAvisado = true;
+      saveWaLead('CERRADO', data.leadData, true);
       setTimeout(() => {
-        addWaBubble('bot', '¡Listo! Te vamos a contactar en menos de 1 hora. Abriendo WhatsApp... 🚀');
-        setTimeout(() => window.open('https://wa.me/528135953888?text=Hola%20SERYSA%2C%20vengo%20del%20sitio%20web', '_blank'), 1200);
+        addWaBubble('bot', '¡Listo! Ya le pasamos tus datos a un asesor. Toca el botón para seguir la conversación en WhatsApp.');
+        const opts = document.getElementById('waOpts');
+        opts.innerHTML = '';
+        const a = document.createElement('a');
+        a.href = enlaceWaCliente();
+        a.target = '_blank';
+        a.rel = 'noopener';
+        a.className = 'wa-respaldo wa-abrir';
+        a.textContent = 'Abrir WhatsApp →';
+        opts.appendChild(a);
+        a.focus();
       }, 500);
     } else if (data.options && data.options.length > 0) {
       showWaOpts(data.options);
@@ -3774,16 +3814,19 @@ function submitWaText() {
   sendToWaAI(text);
 }
 
-async function saveWaLead(estado, leadData) {
+async function saveWaLead(estado, leadData, avisar) {
   try {
     await fetch(SAVE_URL, {
       method: 'POST',
+      keepalive: true,
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
         sessionId: waSessionId,
         collected: { ...waCollected, estado_lead: estado, fuente: 'wa_float' },
         leadData:  { ...(leadData || {}), estado_lead: estado },
-        abrioWhatsapp: true
+        abrioWhatsapp: !!avisar,
+        avisar: !!avisar,
+        conversacion: waHistory.filter(m => m.role === 'user').map(m => m.content).slice(-8)
       })
     });
   } catch(e) { /* fallo silencioso */ }
