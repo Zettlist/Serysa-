@@ -459,6 +459,8 @@ h1,h2,h3,h4,h5{font-family:'Montserrat',sans-serif;line-height:1.2;}
 .hero-card .form-group .check-item input[type="checkbox"]:checked::after{border-color:var(--navy-800);}
 .hero-card .form-group .check-item input[type="checkbox"]:focus-visible{outline-color:var(--cyan-500);}
 .form-privacy{font-size:.7rem;color:rgba(255,255,255,.4);text-align:center;margin-top:10px;}
+.hero-error{font-size:.82rem;color:#fecaca;background:rgba(239,68,68,.15);border:1px solid rgba(239,68,68,.4);border-radius:10px;padding:10px 12px;margin-top:10px;text-align:center;line-height:1.45;}
+.hero-error a{color:#fff;font-weight:700;}
 
 /* ═══════════════════════════════════════════════ URGENCY BAR */
 .urgency-bar{
@@ -1559,7 +1561,7 @@ body.doc-abierto{overflow:hidden;}
       <form id="heroForm" onsubmit="submitHero(event)">
         <div class="form-group">
           <label>Nombre completo</label>
-          <input type="text" placeholder="Tu nombre" required>
+          <input type="text" id="heroNombre" placeholder="Tu nombre" required>
         </div>
         <div class="form-group">
           <label>Medio de contacto preferido</label>
@@ -1575,7 +1577,7 @@ body.doc-abierto{overflow:hidden;}
         </div>
         <div class="form-group">
           <label>Tipo de plaga</label>
-          <select required>
+          <select id="heroPlaga" required>
             <option value="">Seleccionar...</option>
             <option>Cucarachas</option>
             <option>Roedores (ratas/ratones)</option>
@@ -1605,11 +1607,12 @@ body.doc-abierto{overflow:hidden;}
           Solicitar cotización →
         </button>
         <p class="form-privacy">🔒 Datos protegidos · LFPDPPP · Sin spam</p>
+        <p class="hero-error" id="heroError" role="alert" hidden>No pudimos enviar tu solicitud. Escríbenos por WhatsApp y te atendemos enseguida: <a id="heroErrorWa" href="https://wa.me/528135953888" target="_blank" rel="noopener">abrir WhatsApp →</a></p>
       </form>
       <div id="heroOk" style="display:none;text-align:center;padding:28px 0;">
         <div style="font-size:3rem;margin-bottom:12px;"><img src="icons/escudo.png" class="icon-img-sm" alt="Check"></div>
         <h4 style="color:#10b981;margin-bottom:8px;">¡Solicitud enviada!</h4>
-        <p style="color:rgba(255,255,255,.65);font-size:.85rem;">Te contactamos en menos de 1 hora por WhatsApp.</p>
+        <p id="heroOkTxt" style="color:rgba(255,255,255,.65);font-size:.85rem;">Te contactamos en menos de 1 hora.</p>
       </div>
     </div>
   </div>
@@ -3362,13 +3365,62 @@ function submitHero(e){
     return;
   }
   aviso.style.display = 'none';
-  document.getElementById('heroForm').style.display='none';
-  document.getElementById('heroOk').style.display='block';
+  enviaCotizacion(marcadas);
 }
-function submitContact(e){
-  e.preventDefault();
-  document.getElementById('contactForm').style.display='none';
-  document.getElementById('contactOk').style.display='block';
+
+/* La solicitud del formulario se guarda y le llega a SERYSA como aviso por
+   WhatsApp (chat aparte). Solo se dice "enviada" si de verdad se envio. */
+async function enviaCotizacion(marcadas){
+  const form   = document.getElementById('heroForm');
+  const boton  = form.querySelector('button[type="submit"]');
+  const error  = document.getElementById('heroError');
+  const medio  = document.getElementById('heroMedio').value;
+  const contacto = document.getElementById('heroContacto').value.trim();
+  const tipos  = [...marcadas].map(c => c.value === 'Otro'
+    ? 'Otro: ' + (document.getElementById('heroTipoOtroTxt').value.trim() || 'sin especificar')
+    : c.value);
+  const datos = {
+    nombre: document.getElementById('heroNombre').value.trim(),
+    medio_contacto: medio,
+    problema_activo: [document.getElementById('heroPlaga').value],
+    tipo_cliente: tipos.join(', '),
+    fuente: 'formulario',
+    estado_lead: 'INCOMPLETO'
+  };
+  if (medio === 'correo') datos.correo = contacto;
+  else if (medio === 'whatsapp') datos.whatsapp = contacto;
+  else datos.telefono = contacto;
+
+  error.hidden = true;
+  boton.disabled = true;
+  const textoBoton = boton.textContent;
+  boton.textContent = 'Enviando...';
+  try {
+    const res = await fetch(SAVE_URL, {
+      method: 'POST',
+      keepalive: true,
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        sessionId: 'form_' + Date.now() + '_' + Math.random().toString(36).slice(2, 8),
+        collected: datos,
+        leadData: { estado_lead: 'INCOMPLETO' },
+        avisar: true
+      })
+    });
+    if (!res.ok) throw new Error('HTTP ' + res.status);
+    const como = { whatsapp: 'por WhatsApp', telefono: 'por teléfono', correo: 'por correo' }[medio];
+    document.getElementById('heroOkTxt').textContent = 'Te contactamos en menos de 1 hora' + (como ? ' ' + como : '') + '.';
+    form.style.display = 'none';
+    document.getElementById('heroOk').style.display = 'block';
+  } catch (err) {
+    const texto = 'Hola SERYSA, soy ' + (datos.nombre || 'cliente') + '. Quiero una cotización para: ' +
+      datos.problema_activo[0] + ' (' + datos.tipo_cliente + ').';
+    document.getElementById('heroErrorWa').href = 'https://wa.me/' + WA_NUM + '?text=' + encodeURIComponent(texto);
+    error.hidden = false;
+  } finally {
+    boton.disabled = false;
+    boton.textContent = textoBoton;
+  }
 }
 
 /* ── ADD RIPPLE TO ALL BUTTONS ── */

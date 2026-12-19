@@ -333,7 +333,7 @@ exports.saveLead = onRequest(async (req, res) => {
     const c = collected || {};
     const telefono = String(c.whatsapp || c.telefono || "").replace(/\D/g, "");
     const cerrado = leadData?.estado_lead === "CERRADO" && !!leadData?.resumen;
-    const directo = avisar === true && (telefono.length >= 10 || (dicho && dicho.length > 0));
+    const directo = avisar === true && (telefono.length >= 10 || !!c.correo || (dicho && dicho.length > 0));
 
     if (cerrado || directo) {
       // Un aviso por conversacion, aunque el sitio lo pida dos veces. Si el
@@ -372,14 +372,19 @@ exports.saveLead = onRequest(async (req, res) => {
 // 24 h; el texto libre solo llega dentro de esas 24 h.
 async function enviarAviso({ c, leadData, telefono, dicho, cerrado }) {
   const nombre = c.nombre || "Sin nombre";
+  const esFormulario = c.fuente === "formulario";
+  const medios = { whatsapp: "WhatsApp", telefono: "Llamada", correo: "Correo" };
   const tel10 = telefono.length === 10 ? telefono : telefono.slice(-10);
-  const whatsapp = telefono ? telefono : "No lo dio";
-  const enlace = tel10.length === 10 ? `https://wa.me/52${tel10}` : "";
+  const whatsapp = telefono ? telefono : (c.correo ? `Correo: ${c.correo}` : "No lo dio");
+  // Solo hay chat de WhatsApp que abrir si el numero es de WhatsApp
+  const enlace = tel10.length === 10 && (!esFormulario || c.medio_contacto === "whatsapp") ? `https://wa.me/52${tel10}` : "";
   const lista = v => Array.isArray(v) ? v.join(", ") : (v || "");
   const plagas = lista(c.problema_activo);
   const historial = lista(c.plagas_historial);
 
   const datos = [
+    c.medio_contacto   ? ["📞", "Prefiere que lo contacten por", medios[c.medio_contacto] || c.medio_contacto] : null,
+    c.correo           ? ["✉️", "Correo", c.correo] : null,
     c.tipo_cliente     ? ["🏢", "Tipo", c.tipo_cliente] : null,
     c.giro             ? ["🏭", "Giro", c.giro] : null,
     c.certificacion    ? ["📜", "Certificación", c.certificacion] : null,
@@ -400,17 +405,19 @@ async function enviarAviso({ c, leadData, telefono, dicho, cerrado }) {
   let detalle = datos.map(([, k, v]) => `${k}: ${v}`).join(" · ");
   if (!cerrado && dicho && dicho.length) detalle = (detalle ? detalle + " · " : "") + "Escribió: " + dicho.join(" / ");
   if (!detalle) detalle = "Sin más datos";
-  detalle = plano((cerrado ? "" : "(No terminó el asistente) ") + detalle).slice(0, 900);
+  const origen = esFormulario ? "(Formulario de cotización) " : (cerrado ? "" : "(No terminó el asistente) ");
+  detalle = plano(origen + detalle).slice(0, 900);
   const variables = [
     plano(nombre).slice(0, 100),
     plano(whatsapp).slice(0, 30),
     detalle,
-    enlace || "El cliente no dejó teléfono",
+    enlace || (telefono ? `Llamar al ${telefono}` : (c.correo ? `Escribir a ${c.correo}` : "El cliente no dejó teléfono")),
   ];
 
   const lines = [
-    cerrado ? "🦟 *NUEVO LEAD SERYSA*" : "💬 *CLIENTE ABRIÓ WHATSAPP DESDE EL SITIO*",
-    cerrado ? null : "_No terminó el asistente; esto es lo que alcanzó a contar._",
+    esFormulario ? "📝 *SOLICITUD DEL FORMULARIO DE COTIZACIÓN*"
+      : cerrado ? "🦟 *NUEVO LEAD SERYSA*" : "💬 *CLIENTE ABRIÓ WHATSAPP DESDE EL SITIO*",
+    esFormulario || cerrado ? null : "_No terminó el asistente; esto es lo que alcanzó a contar._",
     "",
     `👤 *Nombre:* ${nombre}`,
     `📱 *WhatsApp:* ${whatsapp}`,
